@@ -71,7 +71,8 @@
 	handle @chunk {
 		rewrite * /{re.chunk.1}.json
 		root * {$CHUNKS}
-		header Cache-Control "public, max-age=300"
+		# A day: a chunk only changes when it is regenerated.
+		header Cache-Control "public, max-age=86400"
 		encode zstd gzip
 		file_server
 	}
