@@ -154,9 +154,51 @@ function oneInCount(p) {
   return Math.max(2, Math.round(1 / p));
 }
 
-function windowLine(data) {
-  const span = data.window.end_height - data.window.start_height + 1;
-  return `Collected over ${span.toLocaleString()} blocks`;
+const CHUNK = 50000;
+
+/* Epochs by start height, a chunk boundary. Each runs until the next one
+   starts, and the last through the latest chunk.
+   shortcut: placeholder list, replace with the final epochs. */
+const EPOCHS = [
+  { name: "satoshi era", height: 0 },
+  { name: "blocksize wars", height: 350000 },
+  { name: "segwit activates", height: 450000 },
+  { name: "taproot", height: 700000 },
+  { name: "ordinals", height: 750000 },
+  { name: "runes", height: 800000 },
+];
+EPOCHS.forEach((e, i) => {
+  const prev = EPOCHS[i - 1];
+  if (e.height % CHUNK !== 0 || (prev && e.height <= prev.height))
+    throw new Error(
+      `epoch ${e.name} must start on a chunk boundary after the previous epoch`,
+    );
+});
+
+const chunkCache = new Map();
+
+/* The fingerprints document for the chunk starting at height `start`.
+   shortcut: chunks are not served yet, so every chunk returns the latest
+   results; fetch the chunk's own file once the API exists. */
+function fetchChunk(start) {
+  if (!chunkCache.has(start)) {
+    const doc = fetch(FINGERPRINTS_URL).then((r) => {
+      if (!r.ok) throw new Error(`chunk ${start}: HTTP ${r.status}`);
+      return r.json();
+    });
+    doc.catch(() => chunkCache.delete(start));
+    chunkCache.set(start, doc);
+  }
+  return chunkCache.get(start);
+}
+
+/* One document for consecutive chunks; collapsePrints sums the counts by state. */
+function mergeChunks(docs) {
+  return {
+    unit: docs[0].unit,
+    total: docs.reduce((sum, d) => sum + d.total, 0),
+    fingerprints: docs.flatMap((d) => d.fingerprints),
+  };
 }
 
 function collapsePrints(rows) {

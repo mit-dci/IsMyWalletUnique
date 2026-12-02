@@ -110,11 +110,98 @@ body > footer {
   letter-spacing: -0.035em;
   line-height: 1;
 }
-#window {
-  margin: 8px 0 0;
+.epochs {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 8px;
+}
+.timeline {
+  flex: 1;
+  min-width: 280px;
+  display: grid;
+  grid-template-rows: 22px auto auto;
+}
+.timeline[aria-busy="true"] {
+  opacity: 0.6;
+}
+.chunk {
+  grid-row: 1;
+  position: relative;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* The axis. */
+.chunk::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 1px;
+  background: var(--line);
+}
+/* The chunk's tick. */
+.chunk::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  border-left: 1px dashed var(--faint);
+}
+.chunk:hover::before,
+.chunk[aria-pressed="true"]::before {
+  top: 9px;
+  height: 3px;
+}
+.chunk:hover::before {
+  background: var(--ink);
+}
+.chunk[aria-pressed="true"]::before {
+  background: var(--bone);
+}
+/* An epoch's start marker. */
+.chunk.starts::after {
+  top: 7px;
+  bottom: auto;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.chunk.starts[aria-pressed="true"]::after {
+  background: var(--bone);
+}
+.epoch {
+  justify-self: start;
+  padding: 2px 0 0;
+  border: 0;
+  background: none;
   color: var(--dim);
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 12px;
+  font:
+    11px "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.epoch .at {
+  display: block;
+  color: var(--faint);
+}
+.epoch:hover {
+  color: var(--ink);
+}
+.epoch.on,
+.epoch.on .at {
+  color: var(--bone);
 }
 .tools {
   display: flex;

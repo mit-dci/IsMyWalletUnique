@@ -944,6 +944,8 @@ function writeUrl() {
   const q = new URLSearchParams();
   for (const [key] of FACETS)
     filters[key].forEach((value) => q.append(key, value));
+  if (selected && selected.epoch) q.set("epoch", selected.epoch);
+  else if (selected) q.set("chunk", selected.from);
   if (join !== "and") q.set("join", join);
   if (LADDER[depth].key) q.set("depth", LADDER[depth].key);
   path.forEach((step) => q.append("path", step.key));
@@ -1094,15 +1096,134 @@ new ResizeObserver(() => {
   if (key !== sizedFor && payload) layout();
 }).observe(canvas);
 
+// The latest results, and the timeline's chunk start heights up to their tip.
+let latest = null;
+let tipHeight = 0;
+let chunks = [];
+// null shows the latest results; otherwise { from, to, epoch } in chunk start heights.
+let selected = null;
+let loads = 0;
+
+function show(data) {
+  payload = { ...data, fingerprints: collapsePrints(data.fingerprints) };
+  total = data.total;
+  unit = data.unit || "transactions";
+  hover = null;
+  assignColors();
+}
+
+function shownEpochs() {
+  return EPOCHS.filter((e) => e.height <= chunks.at(-1));
+}
+
+/* The chunks from `epochs[i]` up to the next epoch's start. */
+function epochRange(epochs, i) {
+  const next = epochs[i + 1];
+  const to = next ? next.height - CHUNK : chunks.at(-1);
+  return { from: epochs[i].height, to, epoch: epochs[i].name };
+}
+
+function loadRange(range) {
+  const starts = chunks.filter((c) => c >= range.from && c <= range.to);
+  return Promise.all(starts.map(fetchChunk)).then(mergeChunks);
+}
+
+function rangeFromUrl() {
+  const q = new URLSearchParams(location.search);
+  const epochs = shownEpochs();
+  const i = epochs.findIndex((e) => e.name === q.get("epoch"));
+  if (i >= 0) return epochRange(epochs, i);
+  const chunk = Number(q.get("chunk"));
+  return q.has("chunk") && chunks.includes(chunk)
+    ? { from: chunk, to: chunk }
+    : null;
+}
+
+function shortHeight(h) {
+  return h ? `${h / 1000}k` : "0";
+}
+
+function renderTimeline() {
+  const root = document.getElementById("timeline");
+  root.innerHTML = "";
+  const end = (c) => Math.min(c + CHUNK - 1, tipHeight);
+  root.style.gridTemplateColumns = chunks
+    .map((c) => `${(end(c) - c + 1) / CHUNK}fr`)
+    .join(" ");
+  const epochs = shownEpochs();
+  chunks.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chunk";
+    if (epochs.some((e) => e.height === c)) b.classList.add("starts");
+    b.style.gridColumn = i + 1;
+    const on = !!selected && c >= selected.from && c <= selected.to;
+    b.setAttribute("aria-pressed", on);
+    b.title = `Blocks ${c.toLocaleString()}–${end(c).toLocaleString()}`;
+    b.setAttribute("aria-label", b.title);
+    b.onclick = () => select({ from: c, to: c });
+    root.append(b);
+  });
+  epochs.forEach((e, i) => {
+    const range = epochRange(epochs, i);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = selected && selected.epoch === e.name ? "epoch on" : "epoch";
+    b.style.gridColumn = `${chunks.indexOf(range.from) + 1} / ${chunks.indexOf(range.to) + 2}`;
+    // Alternate rows so labels of adjacent short epochs do not collide.
+    b.style.gridRow = 2 + (i % 2);
+    const at = document.createElement("span");
+    at.className = "at";
+    at.textContent = shortHeight(e.height);
+    b.append(at, e.name);
+    b.onclick = () => select(range);
+    root.append(b);
+  });
+  document.getElementById("latest").classList.toggle("on", !selected);
+}
+
+async function select(range) {
+  const previous = selected;
+  selected = range;
+  renderTimeline();
+  const load = ++loads;
+  const root = document.getElementById("timeline");
+  root.setAttribute("aria-busy", "true");
+  try {
+    const data = range ? await loadRange(range) : latest;
+    if (load !== loads) return;
+    show(data);
+    layout({ animate: true });
+  } catch (err) {
+    if (load !== loads) return;
+    console.error(err);
+    selected = previous;
+    renderTimeline();
+  } finally {
+    if (load === loads) root.removeAttribute("aria-busy");
+  }
+}
+document.getElementById("latest").onclick = () => select(null);
+
 fetch(FINGERPRINTS_URL)
   .then((r) => r.json())
-  .then((data) => {
-    payload = data;
-    payload.fingerprints = collapsePrints(data.fingerprints);
-    total = data.total;
-    unit = data.unit || "transactions";
-    assignColors();
-    document.getElementById("window").textContent = windowLine(data);
+  .then(async (data) => {
+    latest = data;
+    tipHeight = data.window.end_height;
+    for (let c = 0; c <= tipHeight; c += CHUNK) chunks.push(c);
+    selected = rangeFromUrl();
+    renderTimeline();
+    const range = selected;
+    show(
+      range
+        ? await loadRange(range).catch((err) => {
+            console.error(err);
+            selected = null;
+            renderTimeline();
+            return data;
+          })
+        : data,
+    );
     renderFilters();
     // renderLabels();
     readUrl();
