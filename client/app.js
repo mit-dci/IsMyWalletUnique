@@ -1109,6 +1109,8 @@ function show(data) {
   total = data.total;
   unit = data.unit || "transactions";
   hover = null;
+  // The box size and pages are cached by view and canvas size, not data.
+  sizedFor = pageKey = pagedFor = "";
   assignColors();
 }
 
