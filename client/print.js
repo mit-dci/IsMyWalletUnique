@@ -3,6 +3,7 @@
 
 const FINGERPRINTS_URL = "https://dolos.media.mit.edu/fingerprints.json";
 const LOOKUP_URL = "https://dolos.media.mit.edu/api/tx/";
+const CHUNK_URL = "https://dolos.media.mit.edu/api/chunk/";
 
 const FACETS = [
   ["version", "Version"],
@@ -177,12 +178,11 @@ EPOCHS.forEach((e, i) => {
 
 const chunkCache = new Map();
 
-/* The fingerprints document for the chunk starting at height `start`.
-   shortcut: chunks are not served yet, so every chunk returns the latest
-   results; fetch the chunk's own file once the API exists. */
+/* The fingerprints document for the chunk starting at height `start`. The
+   API numbers chunks from 0 at genesis. */
 function fetchChunk(start) {
   if (!chunkCache.has(start)) {
-    const doc = fetch(FINGERPRINTS_URL).then((r) => {
+    const doc = fetch(CHUNK_URL + start / CHUNK).then((r) => {
       if (!r.ok) throw new Error(`chunk ${start}: HTTP ${r.status}`);
       return r.json();
     });
