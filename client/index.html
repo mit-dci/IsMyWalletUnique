@@ -8,7 +8,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;1,400&display=swap"
     />
-    <link rel="stylesheet" href="css/style.css?v=37" />
+    <link rel="stylesheet" href="css/style.css?v=39" />
   </head>
   <body>
     <article>
@@ -141,8 +141,7 @@
       </main>
       <aside>
         <section id="readout">
-          <p class="kicker">Selection</p>
-          <h1 id="sel-title">All transactions</h1>
+          <p class="kicker">Results</p>
           <p class="ratio" id="sel-ratio"></p>
           <p class="share" id="sel-share"></p>
           <p class="note" id="sel-note"></p>
@@ -158,7 +157,8 @@
       <ul id="labels"></ul>
     </section>
     -->
-        <section>
+        <!-- Filters are hidden for now; app.js still reads these elements. -->
+        <section hidden>
           <p class="kicker">
             Filter <button type="button" id="reset">Reset</button>
           </p>
@@ -189,6 +189,6 @@
       </p>
     </footer>
     <script src="print.js?v=11"></script>
-    <script src="app.js?v=31"></script>
+    <script src="app.js?v=33"></script>
   </body>
 </html>

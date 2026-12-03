@@ -641,27 +641,10 @@ function renderMix(fps) {
 }
 
 function renderReadout() {
-  const chosen = [];
-  for (const [key, set] of Object.entries(filters)) {
-    if (set.size)
-      chosen.push([...set].map((v) => facetLabel(key, v)).join(" or "));
-  }
-  const glue = join === "or" ? " or " : " · ";
   const matched = payload.fingerprints.filter(passes);
-  const fallback = chosen.join(glue) || `All ${unit}`;
   const target = hover
-    ? {
-        title: clusterLabel(LADDER[depth].key, hover.value, hover.fps),
-        n: hover.n,
-        fps: hover.fps,
-      }
-    : { title: fallback, n: viewN, fps: matched };
-  const title = document.getElementById("sel-title");
-  title.textContent = target.title || `All ${unit}`;
-  title.title =
-    hover && LADDER[depth].key && LADDER[depth].key !== "state"
-      ? tipFor(LADDER[depth].key, hover.value)
-      : "";
+    ? { n: hover.n, fps: hover.fps }
+    : { n: viewN, fps: matched };
   const { p, oneIn } = shareText(target.n);
   document.getElementById("sel-ratio").textContent =
     target.n === total
@@ -849,7 +832,8 @@ canvas.addEventListener("mousemove", (e) => {
   if (g !== hover) {
     hover = g;
     draw();
-    renderReadout();
+    // Off a cluster, the readout keeps the last one hovered.
+    if (g) renderReadout();
   }
   placeTip(e);
 });
@@ -857,7 +841,6 @@ canvas.addEventListener("mouseleave", () => {
   hover = null;
   tip.hidden = true;
   draw();
-  renderReadout();
 });
 canvas.addEventListener("click", (e) => {
   const r = canvas.getBoundingClientRect();
