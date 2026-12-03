@@ -604,8 +604,9 @@ dd {
   cursor: pointer;
 }
 #reset {
-  float: right;
-  padding: 1px 6px;
+  align-self: flex-start;
+  margin: auto 14px 0;
+  padding: 3px 8px;
 }
 #reset:hover {
   color: var(--ink);

@@ -8,7 +8,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;1,400&display=swap"
     />
-    <link rel="stylesheet" href="css/style.css?v=39" />
+    <link rel="stylesheet" href="css/style.css?v=40" />
   </head>
   <body>
     <article>
@@ -134,7 +134,9 @@
           <div class="scale-readout" id="scale-readout"></div>
         </div>
       </header>
-      <nav class="ladder" id="ladder" aria-label="Granularity"></nav>
+      <nav class="ladder" id="ladder" aria-label="Granularity">
+        <button type="button" id="reset">Reset</button>
+      </nav>
       <main>
         <canvas id="field"></canvas>
         <div id="tip" role="tooltip" hidden></div>
@@ -159,9 +161,7 @@
     -->
         <!-- Filters are hidden for now; app.js still reads these elements. -->
         <section hidden>
-          <p class="kicker">
-            Filter <button type="button" id="reset">Reset</button>
-          </p>
+          <p class="kicker">Filter</p>
           <div class="join" id="join" role="group" aria-label="Combine filters">
             <button type="button" id="join-and" class="on">And</button>
             <button type="button" id="join-or">Or</button>
@@ -189,6 +189,6 @@
       </p>
     </footer>
     <script src="print.js?v=11"></script>
-    <script src="app.js?v=33"></script>
+    <script src="app.js?v=34"></script>
   </body>
 </html>

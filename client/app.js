@@ -671,6 +671,7 @@ function renderReadout() {
 
 function renderLadder() {
   const nav = document.getElementById("ladder");
+  const reset = document.getElementById("reset");
   nav.replaceChildren();
   LADDER.forEach((step, i) => {
     const b = document.createElement("button");
@@ -690,6 +691,7 @@ function renderLadder() {
     b.onclick = () => setDepth(i);
     nav.append(b);
   });
+  nav.append(reset);
 }
 
 function renderFilters() {
