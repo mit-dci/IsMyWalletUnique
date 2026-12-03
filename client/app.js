@@ -44,6 +44,8 @@ function clusterLabel(key, value, fps) {
 const CELL = 3;
 const GAP = 1;
 const STRIDE = CELL + GAP;
+// Largest camera scale pinch zoom reaches: a cell 72px wide.
+const MAX_ZOOM = 24;
 
 let payload,
   total,
@@ -850,8 +852,6 @@ canvas.addEventListener("click", (e) => {
   if (g) dive(g);
   placeTip(e);
 });
-let wheelDepth = 0;
-
 function wheelPixels(e) {
   const scale =
     e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
@@ -866,25 +866,33 @@ canvas.addEventListener(
     if (Math.abs(canvas.closest(".field").getBoundingClientRect().top) > 1)
       return;
     const { x, y } = wheelPixels(e);
-    if (e.ctrlKey) {
-      e.preventDefault();
-      wheelDepth += y;
-      if (Math.abs(wheelDepth) < 180) return;
-      const dir = wheelDepth > 0 ? 1 : -1;
-      wheelDepth = 0;
-      setDepth(depth + dir);
-      return;
-    }
-    wheelDepth = 0;
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    cam.x -= x;
-    cam.y -= y;
-    camTo.x -= x;
-    camTo.y -= y;
-    hover = groupAt(e.clientX - rect.left, e.clientY - rect.top);
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (e.ctrlKey) {
+      // Pinch or Ctrl + wheel: scale around the cursor, from half the fit-all scale to MAX_ZOOM.
+      const minS = frameOf(groups, false).s / 2;
+      // A wheel notch (~100px) is capped to a pinch-sized step.
+      const next = camTo.s * Math.exp(-Math.max(-50, Math.min(50, y)) * 0.01);
+      const f = Math.min(MAX_ZOOM, Math.max(minS, next)) / camTo.s;
+      for (const c of [cam, camTo]) {
+        c.s *= f;
+        c.x = mx - (mx - c.x) * f;
+        c.y = my - (my - c.y) * f;
+      }
+    } else {
+      cam.x -= x;
+      cam.y -= y;
+      camTo.x -= x;
+      camTo.y -= y;
+    }
+    const g = groupAt(mx, my);
+    if (g !== hover) {
+      hover = g;
+      if (g) renderReadout();
+    }
     draw();
-    renderReadout();
     placeTip(e);
   },
   { passive: false },
