@@ -8,7 +8,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;1,400&display=swap"
     />
-    <link rel="stylesheet" href="css/style.css?v=36" />
+    <link rel="stylesheet" href="css/style.css?v=40" />
   </head>
   <body>
     <article>
@@ -91,6 +91,31 @@
               aria-label="Timeline"
             ></div>
           </div>
+          <section>
+            <p class="kicker">How unique is your wallet?</p>
+            <form id="tx-form">
+              <input
+                id="tx-id"
+                type="text"
+                placeholder="txid"
+                aria-label="txid"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button type="submit">Find</button>
+            </form>
+            <p class="note" id="tx-status" role="status"></p>
+            <dialog id="tx-confirm">
+              <p>
+                Your txid will be sent to a server which runs its own Bitcoin
+                node.
+              </p>
+              <form method="dialog">
+                <button value="cancel">Cancel</button>
+                <button value="continue">Continue</button>
+              </form>
+            </dialog>
+          </section>
         </div>
         <div class="tools">
           <div class="modes">
@@ -109,15 +134,16 @@
           <div class="scale-readout" id="scale-readout"></div>
         </div>
       </header>
-      <nav class="ladder" id="ladder" aria-label="Granularity"></nav>
+      <nav class="ladder" id="ladder" aria-label="Granularity">
+        <button type="button" id="reset">Reset</button>
+      </nav>
       <main>
         <canvas id="field"></canvas>
         <div id="tip" role="tooltip" hidden></div>
       </main>
       <aside>
         <section id="readout">
-          <p class="kicker">Selection</p>
-          <h1 id="sel-title">All transactions</h1>
+          <p class="kicker">Results</p>
           <p class="ratio" id="sel-ratio"></p>
           <p class="share" id="sel-share"></p>
           <p class="note" id="sel-note"></p>
@@ -133,35 +159,9 @@
       <ul id="labels"></ul>
     </section>
     -->
-        <section>
-          <p class="kicker">How unique is your wallet?</p>
-          <form id="tx-form">
-            <input
-              id="tx-id"
-              type="text"
-              placeholder="txid"
-              aria-label="txid"
-              spellcheck="false"
-              autocomplete="off"
-            />
-            <button type="submit">Find</button>
-          </form>
-          <p class="note" id="tx-status" role="status"></p>
-          <dialog id="tx-confirm">
-            <p>
-              Your txid will be sent to a server which runs its own Bitcoin
-              node.
-            </p>
-            <form method="dialog">
-              <button value="cancel">Cancel</button>
-              <button value="continue">Continue</button>
-            </form>
-          </dialog>
-        </section>
-        <section>
-          <p class="kicker">
-            Filter <button type="button" id="reset">Reset</button>
-          </p>
+        <!-- Filters are hidden for now; app.js still reads these elements. -->
+        <section hidden>
+          <p class="kicker">Filter</p>
           <div class="join" id="join" role="group" aria-label="Combine filters">
             <button type="button" id="join-and" class="on">And</button>
             <button type="button" id="join-or">Or</button>
@@ -189,6 +189,6 @@
       </p>
     </footer>
     <script src="print.js?v=11"></script>
-    <script src="app.js?v=31"></script>
+    <script src="app.js?v=35"></script>
   </body>
 </html>

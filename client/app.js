@@ -44,6 +44,8 @@ function clusterLabel(key, value, fps) {
 const CELL = 3;
 const GAP = 1;
 const STRIDE = CELL + GAP;
+// Largest camera scale pinch zoom reaches: a cell 72px wide.
+const MAX_ZOOM = 24;
 
 let payload,
   total,
@@ -641,27 +643,10 @@ function renderMix(fps) {
 }
 
 function renderReadout() {
-  const chosen = [];
-  for (const [key, set] of Object.entries(filters)) {
-    if (set.size)
-      chosen.push([...set].map((v) => facetLabel(key, v)).join(" or "));
-  }
-  const glue = join === "or" ? " or " : " · ";
   const matched = payload.fingerprints.filter(passes);
-  const fallback = chosen.join(glue) || `All ${unit}`;
   const target = hover
-    ? {
-        title: clusterLabel(LADDER[depth].key, hover.value, hover.fps),
-        n: hover.n,
-        fps: hover.fps,
-      }
-    : { title: fallback, n: viewN, fps: matched };
-  const title = document.getElementById("sel-title");
-  title.textContent = target.title || `All ${unit}`;
-  title.title =
-    hover && LADDER[depth].key && LADDER[depth].key !== "state"
-      ? tipFor(LADDER[depth].key, hover.value)
-      : "";
+    ? { n: hover.n, fps: hover.fps }
+    : { n: viewN, fps: matched };
   const { p, oneIn } = shareText(target.n);
   document.getElementById("sel-ratio").textContent =
     target.n === total
@@ -688,6 +673,7 @@ function renderReadout() {
 
 function renderLadder() {
   const nav = document.getElementById("ladder");
+  const reset = document.getElementById("reset");
   nav.replaceChildren();
   LADDER.forEach((step, i) => {
     const b = document.createElement("button");
@@ -707,6 +693,7 @@ function renderLadder() {
     b.onclick = () => setDepth(i);
     nav.append(b);
   });
+  nav.append(reset);
 }
 
 function renderFilters() {
@@ -849,7 +836,8 @@ canvas.addEventListener("mousemove", (e) => {
   if (g !== hover) {
     hover = g;
     draw();
-    renderReadout();
+    // Off a cluster, the readout keeps the last one hovered.
+    if (g) renderReadout();
   }
   placeTip(e);
 });
@@ -857,7 +845,6 @@ canvas.addEventListener("mouseleave", () => {
   hover = null;
   tip.hidden = true;
   draw();
-  renderReadout();
 });
 canvas.addEventListener("click", (e) => {
   const r = canvas.getBoundingClientRect();
@@ -865,8 +852,6 @@ canvas.addEventListener("click", (e) => {
   if (g) dive(g);
   placeTip(e);
 });
-let wheelDepth = 0;
-
 function wheelPixels(e) {
   const scale =
     e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
@@ -881,25 +866,33 @@ canvas.addEventListener(
     if (Math.abs(canvas.closest(".field").getBoundingClientRect().top) > 1)
       return;
     const { x, y } = wheelPixels(e);
-    if (e.ctrlKey) {
-      e.preventDefault();
-      wheelDepth += y;
-      if (Math.abs(wheelDepth) < 180) return;
-      const dir = wheelDepth > 0 ? 1 : -1;
-      wheelDepth = 0;
-      setDepth(depth + dir);
-      return;
-    }
-    wheelDepth = 0;
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    cam.x -= x;
-    cam.y -= y;
-    camTo.x -= x;
-    camTo.y -= y;
-    hover = groupAt(e.clientX - rect.left, e.clientY - rect.top);
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (e.ctrlKey) {
+      // Pinch or Ctrl + wheel: scale around the cursor, from half the fit-all scale to MAX_ZOOM.
+      const minS = frameOf(groups, false).s / 2;
+      // A wheel notch (~100px) is capped to a pinch-sized step.
+      const next = camTo.s * Math.exp(-Math.max(-50, Math.min(50, y)) * 0.01);
+      const f = Math.min(MAX_ZOOM, Math.max(minS, next)) / camTo.s;
+      for (const c of [cam, camTo]) {
+        c.s *= f;
+        c.x = mx - (mx - c.x) * f;
+        c.y = my - (my - c.y) * f;
+      }
+    } else {
+      cam.x -= x;
+      cam.y -= y;
+      camTo.x -= x;
+      camTo.y -= y;
+    }
+    const g = groupAt(mx, my);
+    if (g !== hover) {
+      hover = g;
+      if (g) renderReadout();
+    }
     draw();
-    renderReadout();
     placeTip(e);
   },
   { passive: false },

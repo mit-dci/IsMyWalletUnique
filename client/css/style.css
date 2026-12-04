@@ -415,17 +415,6 @@ body > footer {
 aside section:first-child .kicker {
   margin-top: 0;
 }
-.field aside h1 {
-  font-size: 22px;
-  font-weight: 500;
-  margin: 0 0 8px;
-  letter-spacing: -0.02em;
-}
-#sel-title.code {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 18px;
-  letter-spacing: 0.04em;
-}
 .share {
   margin: 0;
   color: var(--dim);
@@ -615,8 +604,9 @@ dd {
   cursor: pointer;
 }
 #reset {
-  float: right;
-  padding: 1px 6px;
+  align-self: flex-start;
+  margin: auto 14px 0;
+  padding: 3px 8px;
 }
 #reset:hover {
   color: var(--ink);
