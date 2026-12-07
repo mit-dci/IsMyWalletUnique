@@ -483,7 +483,7 @@ function draw() {
       );
     }
   }
-  ctx.font = '12px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
   ctx.textBaseline = "top";
   const placed = [];
   // Larger groups claim label space first; a label may overflow its group into free space.

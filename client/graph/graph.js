@@ -545,7 +545,7 @@ function rectsHit(a, b) {
 
 function drawFocusLabels() {
   if (!focusNodes.length || Math.min(cam.sx, cam.sy) < 6) return;
-  ctx.font = '500 12px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.font = '500 12px ui-monospace, Menlo, Consolas, monospace';
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   const occupied = focusNodes.map((node) => {
