@@ -13,62 +13,48 @@
         <p>A systematic overview of wallet fingerprints</p>
       </header>
 
-      <!-- Context and clustering prose is hidden for now.
-  <section>
-    <details>
-    <summary class="kicker">// context</summary>
-    <p>
-      Every Bitcoin wallet leaves a fingerprint. When software constructs a
-      transaction it makes dozens of small decisions — input ordering,
-      locktime values, signature encoding, fee estimation — that vary
-      systematically across implementations. These patterns are observable
-      on-chain and allow an adversary to identify which wallet created a
-      transaction, even without any off-chain data.
-    </p>
-    <p>
-      Fingerprints are especially damaging for collaborative transactions,
-      where multiple parties contribute inputs to a single transaction. If
-      the participants use different wallet software, signature and script
-      differences can partition the inputs by owner — undoing the privacy
-      the collaboration was meant to provide. Even when intra-transaction
-      signals are uniform, an analyst can look backward and forward in the
-      transaction graph where each wallet's fingerprints reappear. See how
-      this plays out for
-      <a href="https://payjoin.org/blog/2026/03/25/wallet-fingerprints-payjoin-privacy/" target="_blank" rel="noopener">PayJoin</a>.
-    </p>
-    <p>
-      This builds on prior work by
-      <a href="https://ishaana.com/blog/wallet_fingerprinting" target="_blank" rel="noopener">Ishaana</a>,
-      who catalogued wallet fingerprints through manual code inspection
-      and hands-on interaction with each wallet.
-      <a href="https://www.discrypt.cat/category/docker-deployment/" target="_blank" rel="noopener">Ongoing work</a>
-      takes a more dynamic approach: wallets are run in containers and
-      exercised programmatically to construct real transactions, with
-      fingerprints extracted directly from the resulting on-chain data. This
-      makes the comparison easier to reproduce and keep current as wallets
-      evolve.
-    </p>
-    </details>
-  </section>
-
-  <section>
-    <details>
-    <summary class="kicker">// clustering</summary>
-    <p>
-      Beyond collaborative transactions, fingerprints are a powerful input
-      to
-      <a href="https://spiralxyz.substack.com/p/the-scroll-2-wallet-clustering-basics" target="_blank" rel="noopener">wallet clustering</a>,
-      the process of grouping addresses and transactions that likely
-      belong to the same entity. Standard clustering leans on heuristics
-      like common-input-ownership and change detection. Fingerprints add
-      another dimension: if two transactions share the same characteristic
-      construction quirks, they were probably created by the same wallet
-      software, which corroborates or extends a cluster that on-chain
-      heuristics alone would leave ambiguous.
-    </p>
-    </details>
-  </section>
-  -->
+      <section>
+        <details open>
+          <summary class="kicker">// context</summary>
+          <p>
+            When software constructs a transaction it makes dozens of small
+            decisions (input ordering, locktime values, signature encoding, fee
+            estimation, etc.) that vary systematically across implementations.
+            These patterns are observable on-chain and bolster
+            <a
+              href="https://spiralxyz.substack.com/p/the-scroll-2-wallet-clustering-basics"
+              target="_blank"
+              rel="noopener"
+              >wallet clustering</a
+            >, the process of grouping outputs that likely belong to the same
+            entity. Clustering leans on heuristics like
+            <a
+              href="https://en.bitcoin.it/wiki/Common-input-ownership_heuristic"
+              target="_blank"
+              rel="noopener"
+              >common-input-ownership</a
+            >
+            and
+            <a
+              href="https://en.bitcoin.it/wiki/Privacy#Change_address_detection"
+              target="_blank"
+              rel="noopener"
+              >change detection</a
+            >. Wallet fingerprints are another data point that enables analysts
+            to be more confident in their clustering. Briefly, if two outputs
+            look like they likely come from the same wallet software, they
+            likely should belong to the same cluster. This naturally extends and
+            is destructive to collaborative transactions that are designed to
+            break clustering. E.g.
+            <a
+              href="https://payjoin.org/blog/2026/03/25/wallet-fingerprints-payjoin-privacy/"
+              target="_blank"
+              rel="noopener"
+              >BIP77/78 Payjoins</a
+            >.
+          </p>
+        </details>
+      </section>
     </article>
 
     <section class="field">

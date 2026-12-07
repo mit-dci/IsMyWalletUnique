@@ -1,5 +1,7 @@
 :root {
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
   --bg: #10110f;
   --bg-2: #181a16;
   --line: #2a2c26;
@@ -185,8 +187,7 @@ body > footer {
   border: 0;
   background: none;
   color: var(--dim);
-  font:
-    11px var(--mono);
+  font: 11px var(--mono);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -216,8 +217,7 @@ body > footer {
   color: var(--dim);
   text-decoration: none;
   border: 1px solid var(--line);
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
   padding: 4px 8px;
 }
 .site a.on {
@@ -239,8 +239,7 @@ body > footer {
   background: transparent;
   color: var(--dim);
   border: 1px solid var(--line);
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
   padding: 4px 8px;
   cursor: pointer;
 }
@@ -257,8 +256,7 @@ body > footer {
 }
 .pager span {
   color: var(--dim);
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
   white-space: nowrap;
 }
 .modes button:disabled {
@@ -315,8 +313,7 @@ body > footer {
   border-left: 2px solid transparent;
   text-align: left;
   padding: 8px 14px;
-  font:
-    500 12px/1.3 var(--mono);
+  font: 500 12px/1.3 var(--mono);
   cursor: pointer;
 }
 .ladder button small {
@@ -450,8 +447,7 @@ aside section:first-child .kicker {
 .mix-facet h2 {
   margin: 0 0 4px;
   color: var(--dim);
-  font:
-    11px var(--mono);
+  font: 11px var(--mono);
   font-weight: 400;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -482,8 +478,7 @@ aside section:first-child .kicker {
 }
 .mix-row .pct {
   color: var(--dim);
-  font:
-    11px var(--mono);
+  font: 11px var(--mono);
   text-align: right;
 }
 dl {
@@ -514,8 +509,7 @@ dd {
   color: var(--ink);
   border: 1px solid var(--line);
   padding: 7px 8px;
-  font:
-    13px var(--mono);
+  font: 13px var(--mono);
 }
 #label-form button,
 #tx-form button,
@@ -525,8 +519,7 @@ dd {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
   cursor: pointer;
 }
 #label-form button,
@@ -578,8 +571,7 @@ dd {
   background: transparent;
   color: var(--dim);
   border: 1px solid var(--line);
-  font:
-    11px var(--mono);
+  font: 11px var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 3px 8px;
@@ -604,8 +596,7 @@ dd {
 }
 .facet h2 {
   margin: 0 0 6px;
-  font:
-    11px var(--mono);
+  font: 11px var(--mono);
   font-weight: 400;
   color: var(--dim);
   letter-spacing: 0.06em;
@@ -640,8 +631,7 @@ dd {
 .iden .code {
   margin: 0 0 4px;
   color: var(--bone);
-  font:
-    500 16px var(--mono);
+  font: 500 16px var(--mono);
   letter-spacing: 0.04em;
 }
 .iden .words {
@@ -695,8 +685,7 @@ body.graph {
   border: 1px solid var(--line);
   padding: 6px 8px;
   cursor: pointer;
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
 }
 .fork-rows button.on,
 .fork-rows a.fork-row.on {
@@ -744,8 +733,7 @@ body.graph {
 }
 .iden a {
   color: var(--dim);
-  font:
-    12px var(--mono);
+  font: 12px var(--mono);
 }
 .iden dl {
   margin: 12px 0 0;
