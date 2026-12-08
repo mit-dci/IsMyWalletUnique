@@ -1,5 +1,6 @@
 mod analysis;
 mod lookup;
+mod update;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -69,6 +70,8 @@ enum Command {
     Start(StartArgs),
     /// Continue an unfinished scan where its last commit left off.
     Resume(ResumeArgs),
+    /// Scan blocks after an existing fingerprints.json and write the merged result.
+    Update(update::UpdateArgs),
     /// Print the normalized feature column schema as JSON.
     Schema,
     /// Print a txid's fingerprint facets from bitcoind's RPC as JSON.
@@ -128,6 +131,7 @@ fn run() -> Result<(), String> {
     match Cli::parse().command {
         Command::Start(args) => run_start(args),
         Command::Resume(args) => run_resume(args),
+        Command::Update(args) => update::update(args),
         Command::Schema => {
             let schema = schema();
             println!(
@@ -182,10 +186,24 @@ struct VerboseScript {
 ///
 /// Every input needs `vin[].prevout`.
 fn analyze_verbose(verbose: &VerboseTx, block_height: i32) -> Result<Facets, String> {
+    let (tx, prevouts) = decode_verbose(verbose)?;
+    if tx.is_coinbase() {
+        return Err("coinbase txs have no fingerprint".into());
+    }
+    let analysis = analyze_tx(&tx, &prevouts, block_height, "", &BlockTxContext::default())?;
+    Ok(facets(&normalize_tx(&analysis)))
+}
+
+/// `verbose`'s tx and the outputs its inputs spend, none for a coinbase.
+///
+/// Every other tx needs `vin[].prevout` on each input.
+fn decode_verbose(
+    verbose: &VerboseTx,
+) -> Result<(bitcoin::Transaction, Vec<bitcoin::TxOut>), String> {
     let bytes = hex::decode(&verbose.hex).map_err(|e| format!("tx hex: {e}"))?;
     let tx = bitcoin_tx_from_bytes(&bytes)?;
     if tx.is_coinbase() {
-        return Err("coinbase txs have no fingerprint".into());
+        return Ok((tx, Vec::new()));
     }
     if verbose.vin.len() != tx.input.len() {
         return Err(format!(
@@ -214,8 +232,7 @@ fn analyze_verbose(verbose: &VerboseTx, block_height: i32) -> Result<Facets, Str
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let analysis = analyze_tx(&tx, &prevouts, block_height, "", &BlockTxContext::default())?;
-    Ok(facets(&normalize_tx(&analysis)))
+    Ok((tx, prevouts))
 }
 
 fn create_context(chain: ChainType) -> Result<Arc<Context>, String> {
@@ -958,7 +975,18 @@ fn analyze_block(
         prevouts.push(prevouts_from_kernel_coins(coin_pairs)?);
     }
 
-    let block_ctxs = build_cpfp_context(&txs);
+    analyze_txs(height, block_hash, &txs, &prevouts, sink)
+}
+
+/// Analyze a block's txs, with `prevouts[i]` the outputs spent by `txs[i]`, into `sink`.
+fn analyze_txs(
+    height: i32,
+    block_hash: String,
+    txs: &[bitcoin::Transaction],
+    prevouts: &[Vec<bitcoin::TxOut>],
+    sink: &mut dyn RowSink,
+) -> Result<BlockOutcome, String> {
+    let block_ctxs = build_cpfp_context(txs);
 
     // Analysis is pure over owned data, so it fans out across the block's txs.
     // `collect` keeps rows in block order. Coinbase txs are built by pool
@@ -1075,7 +1103,7 @@ mod tests {
     }
 
     /// Fresh path for one test's scan file; tests run in parallel, so each uses its own name.
-    fn db_path(name: &str) -> PathBuf {
+    pub(crate) fn db_path(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join("kp_duckdb_test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("{name}.duckdb"));
@@ -1084,7 +1112,7 @@ mod tests {
         path
     }
 
-    fn range(start_height: i32, end_height: i32) -> ScanRange {
+    pub(crate) fn range(start_height: i32, end_height: i32) -> ScanRange {
         ScanRange {
             chain: CliChainType::Regtest,
             start_height,
@@ -1098,7 +1126,7 @@ mod tests {
     }
 
     /// Feed blocks `from` down to `to`, the way `walk` drives the sink.
-    fn feed(sink: &mut DuckDbSink, from: i32, to: i32) {
+    pub(crate) fn feed(sink: &mut dyn RowSink, from: i32, to: i32) {
         let columns = &schema_ref().columns;
         for height in (to..=from).rev() {
             let n = rows_in(height);
