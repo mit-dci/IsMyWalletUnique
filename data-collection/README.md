@@ -36,6 +36,37 @@ Rows are committed in batches of whole blocks, together with a `blocks` row per
 block, so a killed run loses at most the work since its last commit (about
 122,880 rows or 60 seconds).
 
+## Updating fingerprints.json
+
+```bash
+# count the 1000 blocks ending 5 below the tip
+BITCOIN_RPC_COOKIE=~/.bitcoin/.cookie cargo run --release -- update fingerprints.json --depth 1000
+```
+
+`update` reaches the node with the same environment variables as `lookup`
+(below). It only needs three read-only calls, so an `rpcauth` user can be
+restricted to them:
+
+```
+rpcauth=fingerprints:<salt>$<hash>
+rpcwhitelist=fingerprints:getblockchaininfo,getblockhash,getblock
+```
+
+Each RPC call times out after 120 seconds.
+
+`update` reads blocks over RPC from a running node, with `getblock` at verbosity 3,
+so the node must keep the undo data for those blocks. Responses are parsed with
+`corepc-types`' v30 types (Bitcoin Core 30). It reads no existing file: it scans
+the `--depth` blocks ending 5 below the tip (stopping early at block 1), counts
+each tx's fingerprint in memory with the same facet rules as
+`etl/fingerprints.sql` (`src/analysis/facets.rs`), and writes the ranked result
+to the output path, overwriting it.
+
+Stopping 5 blocks below the tip keeps reorgs out of the file in practice. Each
+fetched block must build on the previous one, so a reorg during the scan fails
+the run. The output is written to a unique temporary file beside the output and
+renamed into place, so readers never see a partial write.
+
 ## Tables
 
 - `scan`: chain, start and end height, DuckDB version, start time.

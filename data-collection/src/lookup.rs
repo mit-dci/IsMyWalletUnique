@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use jsonrpc::Client;
 use jsonrpc::http::bitreq_http::{self, BitreqHttpTransport};
+use serde::de::DeserializeOwned;
 use serde_json::value::{RawValue, to_raw_value};
 use serde_json::{Value, json};
 
@@ -47,17 +48,19 @@ impl fmt::Display for Failure {
     }
 }
 
+impl std::error::Error for Failure {}
+
 /// A non-empty environment variable.
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
-fn client() -> Result<Client, Failure> {
+pub(crate) fn client(timeout: Duration) -> Result<Client, Failure> {
     let url = env("BITCOIN_RPC_URL").unwrap_or("http://127.0.0.1:8332".into());
     let builder = BitreqHttpTransport::builder()
         .url(&url)
         .map_err(|e| failure(500, "lookup misconfigured", format!("{url}: {e}")))?
-        .timeout(Duration::from_secs(10));
+        .timeout(timeout);
     let builder = match (
         env("BITCOIN_RPC_USER"),
         env("BITCOIN_RPC_PASSWORD"),
@@ -107,7 +110,12 @@ fn raw(params: Value) -> Box<RawValue> {
     to_raw_value(&params).expect("JSON values serialize")
 }
 
-fn call(client: &Client, method: &str, params: Value) -> Result<Value, Failure> {
+/// Call RPC `method` and decode its result as `T`.
+pub(crate) fn call<T: DeserializeOwned>(
+    client: &Client,
+    method: &str,
+    params: Value,
+) -> Result<T, Failure> {
     client
         .call(method, Some(&raw(params)))
         .map_err(|e| rpc_failure(method, e))
@@ -118,7 +126,7 @@ pub fn lookup(txid: &str) -> Result<Value, Failure> {
     if !(txid.len() == 64 && txid.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
         return Err(failure(400, "txid must be 64 hex characters", None));
     }
-    let client = client()?;
+    let client = client(Duration::from_secs(10))?;
     let mut tx = match client.call::<Value>("getrawtransaction", Some(&raw(json!([txid, 2])))) {
         Err(jsonrpc::Error::Rpc(e)) if e.code == RPC_NOT_FOUND => {
             return Err(failure(404, "transaction not found", None));
@@ -135,12 +143,11 @@ pub fn lookup(txid: &str) -> Result<Value, Failure> {
 
     let block_hash = tx.get("blockhash").cloned();
     let block_height = match &block_hash {
-        Some(hash) => call(&client, "getblockheader", json!([hash]))?["height"].as_i64(),
+        Some(hash) => call::<Value>(&client, "getblockheader", json!([hash]))?["height"].as_i64(),
         None => {
-            fill_prevouts(&client, &mut tx)?;
-            call(&client, "getblockcount", json!([]))?
-                .as_i64()
-                .map(|tip| tip + 1)
+            let tip: i64 = call(&client, "getblockcount", json!([]))?;
+            fill_prevouts(&client, &mut tx, tip)?;
+            Some(tip + 1)
         }
     }
     .ok_or_else(|| failure(502, "bitcoind error", "no block height".to_string()))?;
@@ -161,7 +168,7 @@ pub fn lookup(txid: &str) -> Result<Value, Failure> {
 /// Set `vin[].prevout` from the parent txs, in one batch.
 ///
 /// bitcoind sets it only from block undo data, so mempool txs lack it.
-fn fill_prevouts(client: &Client, tx: &mut Value) -> Result<(), Failure> {
+fn fill_prevouts(client: &Client, tx: &mut Value, tip: i64) -> Result<(), Failure> {
     let Some(vins) = tx["vin"].as_array_mut() else {
         return Ok(());
     };
@@ -179,26 +186,32 @@ fn fill_prevouts(client: &Client, tx: &mut Value) -> Result<(), Failure> {
     let replies = client
         .send_batch(&requests)
         .map_err(|e| rpc_failure("getrawtransaction", e))?;
-    let mut vouts = HashMap::new();
+    let mut parent_txs = HashMap::new();
     for (parent, reply) in parents.into_iter().zip(replies) {
         let parent_tx: Value = reply
             .ok_or(jsonrpc::Error::WrongBatchResponseSize)
             .and_then(|r| r.result())
             .map_err(|e| rpc_failure("getrawtransaction", e))?;
-        vouts.insert(parent, parent_tx["vout"].clone());
+        parent_txs.insert(parent, parent_tx);
     }
     for vin in vins.iter_mut() {
         // An input left without a prevout fails the analysis.
-        let out = match (
-            vin["txid"].as_str().and_then(|p| vouts.get(p)),
+        let (parent, n) = match (
+            vin["txid"].as_str().and_then(|p| parent_txs.get(p)),
             vin["vout"].as_u64(),
         ) {
-            (Some(vout), Some(n)) => vout[n as usize].clone(),
+            (Some(parent), Some(n)) => (parent, n as usize),
             _ => continue,
         };
+        // An unconfirmed parent gets bitcoind's MEMPOOL_HEIGHT.
+        let height = parent["confirmations"]
+            .as_i64()
+            .map_or(0x7FFF_FFFF, |c| tip - c + 1);
         vin["prevout"] = json!({
-            "value": out["value"],
-            "scriptPubKey": {"hex": out["scriptPubKey"]["hex"]},
+            "generated": parent["vin"][0].get("coinbase").is_some(),
+            "height": height,
+            "value": parent["vout"][n]["value"],
+            "scriptPubKey": parent["vout"][n]["scriptPubKey"],
         });
     }
     Ok(())

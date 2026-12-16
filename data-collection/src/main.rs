@@ -1,5 +1,6 @@
 mod analysis;
 mod lookup;
+mod update;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -17,12 +18,12 @@ use bitcoinkernel::{
     ContextBuilder, prelude::*,
 };
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use corepc_types::v30::GetRawTransactionVerboseWithPrevout as VerboseTx;
 use duckdb::arrow::array::{ArrayRef, BooleanArray, Int32Array};
 use duckdb::arrow::datatypes::{DataType, Field, Schema};
 use duckdb::arrow::record_batch::RecordBatch;
 use duckdb::{Connection, params};
 use rayon::prelude::*;
-use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliChainType {
@@ -69,6 +70,8 @@ enum Command {
     Start(StartArgs),
     /// Continue an unfinished scan where its last commit left off.
     Resume(ResumeArgs),
+    /// Scan the blocks below the node's tip over RPC and write fingerprints.json.
+    Update(update::UpdateArgs),
     /// Print the normalized feature column schema as JSON.
     Schema,
     /// Print a txid's fingerprint facets from bitcoind's RPC as JSON.
@@ -128,6 +131,7 @@ fn run() -> Result<(), String> {
     match Cli::parse().command {
         Command::Start(args) => run_start(args),
         Command::Resume(args) => run_resume(args),
+        Command::Update(args) => update::update(args).map_err(|e| e.to_string()),
         Command::Schema => {
             let schema = schema();
             println!(
@@ -153,49 +157,38 @@ fn run() -> Result<(), String> {
     }
 }
 
-/// The parts of a `getrawtransaction` verbosity 2 result that [`analyze_verbose`] reads.
-#[derive(Debug, Deserialize)]
-struct VerboseTx {
-    hex: String,
-    vin: Vec<VerboseTxIn>,
-}
-
-#[derive(Debug, Deserialize)]
-struct VerboseTxIn {
-    prevout: Option<VerbosePrevout>,
-}
-
-#[derive(Debug, Deserialize)]
-struct VerbosePrevout {
-    /// BTC, as bitcoind prints it.
-    value: f64,
-    #[serde(rename = "scriptPubKey")]
-    script_pubkey: VerboseScript,
-}
-
-#[derive(Debug, Deserialize)]
-struct VerboseScript {
-    hex: String,
-}
-
 /// Fingerprint facets of `verbose`, with its locktime judged against `block_height`.
 ///
 /// Every input needs `vin[].prevout`.
 fn analyze_verbose(verbose: &VerboseTx, block_height: i32) -> Result<Facets, String> {
-    let bytes = hex::decode(&verbose.hex).map_err(|e| format!("tx hex: {e}"))?;
-    let tx = bitcoin_tx_from_bytes(&bytes)?;
+    let (tx, prevouts) = fetch_prevouts(verbose)?;
     if tx.is_coinbase() {
         return Err("coinbase txs have no fingerprint".into());
     }
-    if verbose.vin.len() != tx.input.len() {
+    let analysis = analyze_tx(&tx, &prevouts, block_height, "", &BlockTxContext::default())?;
+    Ok(facets(&normalize_tx(&analysis)))
+}
+
+/// `verbose`'s tx and the outputs its inputs spend, none for a coinbase.
+///
+/// Every other tx needs `vin[].prevout` on each input.
+fn fetch_prevouts(
+    verbose: &VerboseTx,
+) -> Result<(bitcoin::Transaction, Vec<bitcoin::TxOut>), String> {
+    let bytes = hex::decode(&verbose.hex).map_err(|e| format!("tx hex: {e}"))?;
+    let tx = bitcoin_tx_from_bytes(&bytes)?;
+    if tx.is_coinbase() {
+        return Ok((tx, Vec::new()));
+    }
+    if verbose.inputs.len() != tx.input.len() {
         return Err(format!(
             "{} vin entries for {} inputs",
-            verbose.vin.len(),
+            verbose.inputs.len(),
             tx.input.len()
         ));
     }
     let prevouts = verbose
-        .vin
+        .inputs
         .iter()
         .enumerate()
         .map(|(i, vin)| {
@@ -214,8 +207,7 @@ fn analyze_verbose(verbose: &VerboseTx, block_height: i32) -> Result<Facets, Str
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let analysis = analyze_tx(&tx, &prevouts, block_height, "", &BlockTxContext::default())?;
-    Ok(facets(&normalize_tx(&analysis)))
+    Ok((tx, prevouts))
 }
 
 fn create_context(chain: ChainType) -> Result<Arc<Context>, String> {
@@ -958,7 +950,18 @@ fn analyze_block(
         prevouts.push(prevouts_from_kernel_coins(coin_pairs)?);
     }
 
-    let block_ctxs = build_cpfp_context(&txs);
+    analyze_txs(height, block_hash, &txs, &prevouts, sink)
+}
+
+/// Analyze a block's txs, with `prevouts[i]` the outputs spent by `txs[i]`, into `sink`.
+fn analyze_txs(
+    height: i32,
+    block_hash: String,
+    txs: &[bitcoin::Transaction],
+    prevouts: &[Vec<bitcoin::TxOut>],
+    sink: &mut dyn RowSink,
+) -> Result<BlockOutcome, String> {
+    let block_ctxs = build_cpfp_context(txs);
 
     // Analysis is pure over owned data, so it fans out across the block's txs.
     // `collect` keeps rows in block order. Coinbase txs are built by pool
@@ -1075,7 +1078,7 @@ mod tests {
     }
 
     /// Fresh path for one test's scan file; tests run in parallel, so each uses its own name.
-    fn db_path(name: &str) -> PathBuf {
+    pub(crate) fn db_path(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join("kp_duckdb_test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("{name}.duckdb"));
@@ -1084,7 +1087,7 @@ mod tests {
         path
     }
 
-    fn range(start_height: i32, end_height: i32) -> ScanRange {
+    pub(crate) fn range(start_height: i32, end_height: i32) -> ScanRange {
         ScanRange {
             chain: CliChainType::Regtest,
             start_height,
@@ -1098,7 +1101,7 @@ mod tests {
     }
 
     /// Feed blocks `from` down to `to`, the way `walk` drives the sink.
-    fn feed(sink: &mut DuckDbSink, from: i32, to: i32) {
+    pub(crate) fn feed(sink: &mut dyn RowSink, from: i32, to: i32) {
         let columns = &schema_ref().columns;
         for height in (to..=from).rev() {
             let n = rows_in(height);
@@ -1274,7 +1277,8 @@ mod tests {
     fn analyze_reads_verbose_tx() {
         let input = r#"{
             "hex": "020000000001013179f471ed8a44cd8e4e6772eccd94767593791937e7414c9472bb69ddfcc4390000000000fdffffff0200e1f5050000000016001443f78f9fb859267d13d5d6f67ed6366dc68debaa3f0e102401000000160014e94f1d40dd05446c22f5613c00d6d4130cba225a0247304402203147d621d5df19579f20345272a923b67b3fa618e5efa1a6f5e3ce27ca1f08d002203dec333a36510528e194bcd857e11dde2f1f59be212f629db19f0dc58a53414301210249cc1ee8c732327d4047f8fd8c6688baef5d3c79083a4f8454b69e866d407db765000000",
-            "vin": [{"prevout": {"value": 50.00000000, "scriptPubKey": {"hex": "001443f78f9fb859267d13d5d6f67ed6366dc68debaa"}}}]
+            "vin": [{"sequence": 4294967293, "prevout": {"generated": false, "height": 101, "value": 50.00000000, "scriptPubKey": {"asm": "", "hex": "001443f78f9fb859267d13d5d6f67ed6366dc68debaa", "type": "witness_v0_keyhash"}}}],
+            "txid": "", "hash": "", "size": 0, "vsize": 0, "weight": 0, "version": 2, "locktime": 101, "vout": []
         }"#;
         let analyze = |tx: &str| analyze_verbose(&serde_json::from_str(tx).unwrap(), 102);
         let f = analyze(input).unwrap();
@@ -1287,9 +1291,9 @@ mod tests {
             })
         );
 
-        let no_prevout = input.replace(r#"{"prevout": {"value": 50.00000000, "scriptPubKey": {"hex": "001443f78f9fb859267d13d5d6f67ed6366dc68debaa"}}}"#, "{}");
+        let no_prevout = input.replace(r#"{"sequence": 4294967293, "prevout": {"generated": false, "height": 101, "value": 50.00000000, "scriptPubKey": {"asm": "", "hex": "001443f78f9fb859267d13d5d6f67ed6366dc68debaa", "type": "witness_v0_keyhash"}}}"#, r#"{"sequence": 4294967293}"#);
         assert!(analyze(&no_prevout).unwrap_err().contains("no prevout"));
-        let extra_vin = input.replace(r#""vin": [{"#, r#""vin": [{}, {"#);
+        let extra_vin = input.replace(r#""vin": [{"#, r#""vin": [{"sequence": 0}, {"#);
         assert!(analyze(&extra_vin).unwrap_err().contains("2 vin entries"));
     }
 
