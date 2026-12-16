@@ -1,0 +1,12 @@
+# Rewrites public/fingerprints.json from the 4320 blocks (about 30 days) ending 5 below the tip.
+# Set /path/to/server to this directory, after `nix build .#update -o update-result`.
+[Unit]
+Description=Refresh fingerprints.json from bitcoind
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/server
+Environment=BITCOIN_RPC_COOKIE=/var/lib/bitcoind-cookie/.cookie
+ExecStart=/path/to/server/update-result/bin/update public/fingerprints.json --depth 4320

@@ -6,7 +6,7 @@
     url = "github:numtide/treefmt-nix";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  # Provides the `lookup` subcommand.
+  # Provides the `lookup` and `update` subcommands.
   inputs.data-collection = {
     url = "path:../data-collection";
     inputs.nixpkgs.follows = "nixpkgs";
@@ -67,6 +67,12 @@
           text = ''exec ${
             pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.scan
           } lookup "$@"'';
+        };
+        update = pkgs.writeShellApplication {
+          name = "update";
+          text = ''exec ${
+            pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.scan
+          } update "$@"'';
         };
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy;
       });
