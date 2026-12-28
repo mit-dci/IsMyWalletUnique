@@ -22,6 +22,7 @@ use super::types::{Categorical, SigAlgo, SigLength};
 
 /// Columns that hold integers rather than 0/1 flags. Everything else in the
 /// schema is boolean.
+#[cfg_attr(not(feature = "scan"), allow(dead_code))]
 pub const INT_COLUMNS: &[&str] = &["fp_version", "multisig_m", "multisig_n"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

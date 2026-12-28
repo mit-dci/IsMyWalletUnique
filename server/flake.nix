@@ -65,13 +65,13 @@
         lookup = pkgs.writeShellApplication {
           name = "lookup";
           text = ''exec ${
-            pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.scan
+            pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.rpc
           } lookup "$@"'';
         };
         update = pkgs.writeShellApplication {
           name = "update";
           text = ''exec ${
-            pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.scan
+            pkgs.lib.getExe data-collection.packages.${pkgs.stdenv.hostPlatform.system}.rpc
           } update "$@"'';
         };
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy;

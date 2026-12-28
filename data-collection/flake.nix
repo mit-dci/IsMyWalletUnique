@@ -53,6 +53,20 @@
           __darwinAllowLocalNetworking = true;
           meta.mainProgram = "Wallet-Fingerprint-Data-Collection";
         };
+        # Only the RPC subcommands, `update` and `lookup`: no Bitcoin Core or DuckDB build.
+        rpc = pkgs.rustPlatform.buildRustPackage {
+          pname = "rpc";
+          version = "0.1.0";
+          src = ./.;
+          cargoLock = {
+            lockFile = ./Cargo.lock;
+            allowBuiltinFetchGit = true;
+          };
+          buildNoDefaultFeatures = true;
+          nativeCheckInputs = [ pkgs.bitcoind ];
+          __darwinAllowLocalNetworking = true;
+          meta.mainProgram = "Wallet-Fingerprint-Data-Collection";
+        };
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.scan;
       });
 

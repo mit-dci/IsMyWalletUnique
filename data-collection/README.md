@@ -36,11 +36,17 @@ Rows are committed in batches of whole blocks, together with a `blocks` row per
 block, so a killed run loses at most the work since its last commit (about
 122,880 rows or 60 seconds).
 
+## Building without the scanner
+
+`start` and `resume` sit behind the default `scan` feature, which compiles Bitcoin
+Core and DuckDB from source. `update`, `lookup` and `schema` need neither, so pass
+`--no-default-features` to skip both. `nix build .#rpc` builds the same binary.
+
 ## Updating fingerprints.json
 
 ```bash
 # count the 1000 blocks ending 5 below the tip
-BITCOIN_RPC_COOKIE=~/.bitcoin/.cookie cargo run --release -- update fingerprints.json --depth 1000
+BITCOIN_RPC_COOKIE=~/.bitcoin/.cookie cargo run --release --no-default-features -- update fingerprints.json --depth 1000
 ```
 
 `update` reaches the node with the same environment variables as `lookup`
@@ -82,7 +88,7 @@ that range:
 SELECT * FROM txs WHERE block_height BETWEEN 800000 AND 809999;
 ```
 
-`cargo run -- schema` prints the feature column schema on its own.
+`cargo run --no-default-features -- schema` prints the feature column schema on its own.
 
 The `duckdb` crate is pinned to an exact version because a crashed run's WAL must
 be replayed by the DuckDB version that wrote it.
@@ -94,7 +100,7 @@ bitcoind's RPC (`txindex=1`). Caddy runs it as a CGI script for `/api/tx/<txid>`
 
 ```bash
 BITCOIN_RPC_URL=http://127.0.0.1:18443 BITCOIN_RPC_COOKIE=~/.bitcoin/regtest/.cookie \
-  cargo run --release -- lookup <txid>
+  cargo run --release --no-default-features -- lookup <txid>
 ```
 
 `BITCOIN_RPC_URL` defaults to `http://127.0.0.1:8332`. `BITCOIN_RPC_USER` and
