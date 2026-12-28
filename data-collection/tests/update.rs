@@ -5,6 +5,7 @@ mod harness;
 use std::collections::HashSet;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use harness::Regtest;
 use serde_json::{Value, json};
@@ -104,6 +105,27 @@ fn assert_fails_with(output: &Output, message: &str) {
     );
 }
 
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+/// The document's `window` without `started_at`, after checking `started_at` is not before `since`.
+fn window(doc: &Value, since: u64) -> Value {
+    let mut window = doc["window"].clone();
+    let started_at = window.as_object_mut().unwrap().remove("started_at");
+    let started_at = started_at
+        .and_then(|v| v.as_u64())
+        .expect("window.started_at");
+    assert!(
+        started_at >= since,
+        "started_at {started_at} is before {since}"
+    );
+    window
+}
+
 /// `update` counts exactly the `--depth` blocks ending 5 below the tip, and bad
 /// credentials stop the run.
 #[test]
@@ -117,11 +139,12 @@ fn update_counts_the_blocks_below_the_tip() {
     let cookie = node.cookie();
 
     // Depth `last` reaches block 1; genesis holds only its coinbase, which is never counted.
+    let since = unix_now();
     let whole = node.db("whole.json");
     assert_ok(&update(&node, &whole, last, cookie));
     let whole_json = read_json(&whole);
     assert_eq!(
-        whole_json["window"],
+        window(&whole_json, since),
         json!({ "start_height": 1, "end_height": last, "blocks": last })
     );
     assert_eq!(
@@ -139,7 +162,7 @@ fn update_counts_the_blocks_below_the_tip() {
     assert_ok(&update(&node, &recent, 2, cookie));
     let recent_json = read_json(&recent);
     assert_eq!(
-        recent_json["window"],
+        window(&recent_json, since),
         json!({ "start_height": last - 1, "end_height": last, "blocks": 2 })
     );
     assert_eq!(
@@ -149,7 +172,11 @@ fn update_counts_the_blocks_below_the_tip() {
 
     // Rerunning onto an existing file replaces it.
     assert_ok(&update(&node, &whole, last, cookie));
-    assert_eq!(read_json(&whole), whole_json);
+    let mut rerun = read_json(&whole);
+    rerun["window"] = window(&rerun, whole_json["window"]["started_at"].as_u64().unwrap());
+    let mut first = whole_json.clone();
+    first["window"] = window(&whole_json, since);
+    assert_eq!(rerun, first);
 
     let wrong = node.db("wrong.cookie");
     std::fs::write(&wrong, "__cookie__:wrong").unwrap();

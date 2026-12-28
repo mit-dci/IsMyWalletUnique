@@ -1205,6 +1205,12 @@ fetch(FINGERPRINTS_URL)
   .then(async (data) => {
     latest = data;
     tipHeight = data.window.end_height;
+    const w = data.window;
+    const note = document.getElementById("latest-window");
+    const blocks = `Blocks ${w.start_height.toLocaleString()}–${w.end_height.toLocaleString()}`;
+    note.textContent = w.started_at
+      ? `${new Date(w.started_at * 1000).toISOString().slice(0, 10)}\n${blocks}`
+      : blocks;
     for (let c = 0; c <= tipHeight; c += CHUNK) chunks.push(c);
     selected = rangeFromUrl();
     renderTimeline();

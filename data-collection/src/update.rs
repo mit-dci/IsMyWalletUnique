@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 use corepc_types::v30::{GetBlockVerboseThree, GetBlockchainInfo};
@@ -78,6 +78,8 @@ struct Window {
     start_height: u32,
     end_height: u32,
     blocks: u64,
+    /// Unix seconds when the scan started.
+    started_at: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -208,6 +210,10 @@ impl RowSink for Tally {
 }
 
 fn scan(depth: u32, tally: &mut Tally) -> Result<Window, Error> {
+    let started_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock is after 1970")
+        .as_secs();
     let client = client(RPC_TIMEOUT)?;
     let info: GetBlockchainInfo = call(&client, "getblockchaininfo", json!([]))?;
     if info.initial_block_download {
@@ -230,6 +236,7 @@ fn scan(depth: u32, tally: &mut Tally) -> Result<Window, Error> {
         start_height: start as u32,
         end_height: end as u32,
         blocks,
+        started_at,
     })
 }
 
@@ -326,6 +333,7 @@ mod tests {
             start_height: 1,
             end_height: 20,
             blocks: 20,
+            started_at: 0,
         };
         let doc = document(tally, window).unwrap();
         assert_eq!(doc.total, (1..=20).map(|h| (h % 3) as u64).sum::<u64>());
@@ -348,6 +356,7 @@ mod tests {
             start_height: 1,
             end_height: 1,
             blocks: 1,
+            started_at: 0,
         };
         assert!(matches!(document(tally, window), Err(Error::TotalOverflow)));
     }
@@ -377,6 +386,7 @@ mod tests {
             start_height: 1,
             end_height: 1,
             blocks: 1,
+            started_at: 0,
         };
         let document = document(tally, window).unwrap();
 
