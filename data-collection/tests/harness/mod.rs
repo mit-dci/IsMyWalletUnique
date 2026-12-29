@@ -7,9 +7,11 @@
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
+#[cfg(feature = "scan")]
 use std::process::Command;
 
 use corepc_node::{Client, Conf, Node};
+#[cfg(feature = "scan")]
 use duckdb::Connection;
 use serde_json::{Value, json};
 
@@ -210,6 +212,7 @@ impl Regtest {
     }
 
     /// Stop the node and scan its whole chain.
+    #[cfg(feature = "scan")]
     pub fn scan_all(&mut self) -> Connection {
         let db = self.db("all.duckdb");
         scan(&self.stop(), &db, &[])
@@ -217,6 +220,7 @@ impl Regtest {
 }
 
 /// Run `start data_dir db args`, panicking unless it succeeds, and open the scan.
+#[cfg(feature = "scan")]
 pub fn scan(data_dir: &Path, db: &Path, args: &[&str]) -> Connection {
     let out = Command::new(env!("CARGO_BIN_EXE_Wallet-Fingerprint-Data-Collection"))
         .arg("start")
@@ -234,12 +238,14 @@ pub fn scan(data_dir: &Path, db: &Path, args: &[&str]) -> Connection {
 }
 
 /// First column of the single row `sql` returns.
+#[cfg(feature = "scan")]
 pub fn query(conn: &Connection, sql: &str) -> i64 {
     conn.query_row(sql, [], |r| r.get(0))
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
 /// `column` of `txid`'s row in the scan, with booleans as 0 or 1.
+#[cfg(feature = "scan")]
 pub fn value(conn: &Connection, block: &Block, txid: &str, column: &str) -> i64 {
     query(
         conn,

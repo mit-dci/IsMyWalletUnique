@@ -29,6 +29,9 @@ jobs:
       # client has no package, only the formatting check.
       - if: matrix.dir != 'client'
         run: nix build -L
+      # The lean package the server deploys, which is not the default one.
+      - if: matrix.dir == 'data-collection'
+        run: nix build .#rpc -L
 
   lint:
     strategy:
@@ -50,3 +53,4 @@ jobs:
         with:
           workspaces: ${{ matrix.dir }}
       - run: nix develop -c cargo clippy --locked --all-targets -- -D warnings
+      - run: nix develop -c cargo clippy --locked --no-default-features --all-targets -- -D warnings
